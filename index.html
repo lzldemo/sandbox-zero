@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sandbox Zero</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+
+  <!-- Preload Pyodide critical resources -->
+  <link rel="preload" href="https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.asm.wasm" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="https://cdn.jsdelivr.net/pyodide/v0.25.0/full/python_stdlib.zip" as="fetch" crossorigin="anonymous">
+
+  <!-- Prevent layout flicker: apply user preferences via CSS custom properties -->
+  <script id="anti-flicker-style">
+    (function() {
+      var sidebarWidth = localStorage.getItem('sidebar-width');
+      var outputHeight = localStorage.getItem('output-height');
+      var sidebarCollapsed = localStorage.getItem('sidebar-collapsed');
+      var root = document.documentElement;
+      if (sidebarCollapsed === 'true') {
+        root.style.setProperty('--sidebar-width', '40px');
+      } else if (sidebarWidth) {
+        root.style.setProperty('--sidebar-width', sidebarWidth + 'px');
+      }
+      if (outputHeight) {
+        root.style.setProperty('--output-height', outputHeight + 'px');
+      }
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bg: {
+              primary: '#1e1e2e',
+              secondary: '#181825',
+              tertiary: '#11111b'
+            },
+            text: {
+              primary: '#cdd6f4',
+              secondary: '#a6adc8'
+            },
+            accent: {
+              DEFAULT: '#89b4fa',
+              secondary: '#b4befe'
+            },
+            border: '#313244'
+          }
+        }
+      }
+    };
+  </script>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "@codemirror/state": "https://esm.sh/@codemirror/state@6",
+        "@codemirror/view": "https://esm.sh/@codemirror/view@6",
+        "@codemirror/commands": "https://esm.sh/@codemirror/commands@6",
+        "@codemirror/language": "https://esm.sh/@codemirror/language@6",
+        "@codemirror/lang-python": "https://esm.sh/@codemirror/lang-python@6",
+        "@codemirror/theme-one-dark": "https://esm.sh/@codemirror/theme-one-dark@6",
+        "@codemirror/autocomplete": "https://esm.sh/@codemirror/autocomplete@6",
+        "@codemirror/search": "https://esm.sh/@codemirror/search@6",
+        "@codemirror/lint": "https://esm.sh/@codemirror/lint@6"
+      }
+    }
+  </script>
+
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+</head>
+<body class="text-text-primary">
+  <div id="app-container" class="flex flex-col h-screen w-screen">
+
+    <div id="toolbar-container" class="flex items-center justify-between flex-shrink-0 border-b border-border px-4" style="height: 48px; background: var(--bg-secondary);">
+      <div class="flex items-center gap-3">
+        <button id="sidebar-toggle-btn" class="flex items-center justify-center rounded cursor-pointer p-2 text-text-primary hover:bg-bg-tertiary transition-colors" aria-label="Toggle sidebar">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <span class="text-base font-semibold text-text-primary tracking-wide">Sandbox Zero</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="run-btn" disabled class="flex items-center gap-2 rounded cursor-pointer px-3 py-1.5 text-text-primary hover:bg-bg-tertiary transition-colors" title="Run Python code">
+          <i data-lucide="play" class="w-4 h-4"></i>
+          <span class="text-sm">Run</span>
+        </button>
+        <button id="save-scene-btn" class="flex items-center gap-2 rounded cursor-pointer px-3 py-1.5 text-text-primary hover:bg-bg-tertiary transition-colors" title="Save scene">
+          <i data-lucide="save" class="w-4 h-4"></i>
+          <span class="text-sm">Save</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="main-content" class="flex flex-1 overflow-hidden relative">
+
+      <div id="sidebar-container" class="flex-shrink-0 border-r border-border overflow-hidden" style="background: var(--bg-secondary);">
+
+        <button id="sidebar-toggle-btn" class="sidebar-toggle-btn">☰</button>
+
+        <div id="sidebar-tabs">
+          <button class="sidebar-tab active" data-tab="files" title="Files">📁</button>
+          <button class="sidebar-tab" data-tab="scenes" title="Scenes">💾</button>
+          <button class="sidebar-tab" data-tab="packages" title="Packages">📦</button>
+          <button class="sidebar-tab" data-tab="templates" title="Templates">🧩</button>
+        </div>
+
+        <div id="sidebar-content">
+          <div class="tab-panel active" id="tab-files">
+            <div id="files-section">
+              <div id="drop-zone-container"></div>
+              <div id="file-list-container"></div>
+            </div>
+          </div>
+
+          <div class="tab-panel" id="tab-scenes">
+            <div id="scenes-section">
+              <div class="scenes-header">
+                <button id="import-scene-btn" class="scene-header-btn" title="Import scene" aria-label="Import scene">📥</button>
+                <button id="new-scene-btn" class="scene-header-btn" title="New scene" aria-label="New scene">+</button>
+              </div>
+              <div id="scenes-list"></div>
+            </div>
+          </div>
+
+          <div class="tab-panel" id="tab-packages">
+            <div id="packages-section">
+              <div id="packages-container"></div>
+            </div>
+          </div>
+
+          <div class="tab-panel" id="tab-templates">
+            <div id="templates-section">
+              <div id="templates-container"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="sidebar-resizer" class="absolute top-0 z-10 cursor-col-resize" style="left: 260px; width: 6px; height: 100%;"></div>
+
+      <div id="editor-wrapper" class="flex-1 flex flex-col relative overflow-hidden" style="background: var(--bg-primary);">
+
+        <div id="editor-container" class="flex-1 overflow-hidden">
+        </div>
+
+        <div id="output-resizer" class="absolute left-0 w-full z-10 cursor-row-resize" style="bottom: 35%; height: 6px;"></div>
+
+        <div id="output-container" class="flex flex-col flex-shrink-0 border-t border-border overflow-hidden" style="background: var(--bg-secondary);">
+          <div id="output-toolbar" class="flex items-center justify-between flex-shrink-0 border-b border-border px-3" style="height: 32px;">
+            <span class="text-sm text-text-secondary">Output</span>
+            <button id="output-clear-btn" class="flex items-center justify-center rounded cursor-pointer p-1 text-text-secondary hover:text-text-primary hover:bg-bg-tertiary transition-colors" title="Clear output" aria-label="Clear output">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div id="output-content" class="flex-1 overflow-y-auto"></div>
+        </div>
+
+      </div>
+    </div>
+
+    <div id="statusbar-container" class="flex items-center justify-between flex-shrink-0 border-t border-border px-4" style="height: 28px; background: var(--bg-tertiary);">
+      <div class="flex items-center gap-2">
+        <span id="python-status-dot" class="inline-block rounded-full"></span>
+        <span id="python-status" class="text-xs text-text-secondary">Python: Ready</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="current-scene" class="text-xs text-text-secondary">Scene: default</span>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="js/output.js"></script>
+  <script src="js/pyodide-bridge.js"></script>
+  <script src="js/files.js"></script>
+  <script src="js/scenes.js"></script>
+  <script src="js/packages.js"></script>
+  <script src="js/templates.js"></script>
+  <script type="module" src="js/editor.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

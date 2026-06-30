@@ -1,10 +1,11 @@
----
 
 # Sandbox Zero（零验）
 
 **打开浏览器，即刻验证任何想法——零安装、零注册、零数据外泄。**
 
 Sandbox Zero 是一个纯浏览器端的 Python 实验环境。无需安装、无需注册，打开网页就能编写和运行 Python 代码、导入数据、可视化图表。所有计算在本地完成，数据永不离开你的设备。
+<img src="./public/images/screen.png">
+<img src="./public/images/visualization.png">
 
 ---
 
